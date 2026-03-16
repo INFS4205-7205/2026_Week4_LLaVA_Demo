@@ -169,4 +169,4 @@ Here are some interesting prompts to demonstrate LLaVA's instruction-following c
 
 ---
 
-*INFS4205/7205 Spatial Data and its Applications — The University of Queensland*
+*INFS4205/7205 Advanced Techniques for High Dimensional Data — The University of Queensland*
