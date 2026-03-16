@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LLaVA · Instruction Following Demo</title>
+<style>
+  :root {
+    --bg: #fafafa;
+    --card: #ffffff;
+    --border: #e5e5e7;
+    --text: #1d1d1f;
+    --text2: #6e6e73;
+    --accent: #0071e3;
+    --accent-hover: #0077ed;
+    --radius: 16px;
+    --shadow: 0 2px 12px rgba(0,0,0,.06);
+    --shadow-lg: 0 8px 30px rgba(0,0,0,.08);
+    --font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html { font-size: 16px; }
+  body {
+    font-family: var(--font);
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ── Header ─────────────────────────────────── */
+  header {
+    text-align: center;
+    padding: 56px 24px 32px;
+  }
+  header h1 {
+    font-size: 2.4rem;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    margin-bottom: 8px;
+  }
+  header h1 span { color: var(--accent); }
+  header p {
+    color: var(--text2);
+    font-size: 1.05rem;
+    font-weight: 400;
+    max-width: 460px;
+    margin: 0 auto;
+    line-height: 1.5;
+  }
+  .status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 14px;
+    padding: 5px 14px;
+    border-radius: 20px;
+    font-size: .82rem;
+    font-weight: 500;
+    background: #f5f5f7;
+    color: var(--text2);
+    transition: all .3s;
+  }
+  .status-dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: #aaa;
+    transition: background .3s;
+  }
+  .status-pill.connected { background: #e8f5e9; color: #2e7d32; }
+  .status-pill.connected .status-dot { background: #43a047; }
+
+  /* ── Main Layout ────────────────────────────── */
+  .container {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 0 24px 80px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+  }
+  @media (max-width: 700px) {
+    .container { grid-template-columns: 1fr; }
+  }
+
+  /* ── Cards ──────────────────────────────────── */
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    overflow: hidden;
+  }
+  .card-title {
+    padding: 18px 22px 0;
+    font-size: .78rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: .06em;
+    color: var(--text2);
+  }
+  .card-body { padding: 16px 22px 22px; }
+
+  /* ── Drop Zone ──────────────────────────────── */
+  .dropzone {
+    position: relative;
+    border: 2px dashed var(--border);
+    border-radius: 12px;
+    padding: 40px 20px;
+    text-align: center;
+    cursor: pointer;
+    transition: all .25s;
+    background: #fafafa;
+  }
+  .dropzone:hover, .dropzone.dragover {
+    border-color: var(--accent);
+    background: #f0f6ff;
+  }
+  .dropzone svg {
+    width: 36px; height: 36px;
+    margin-bottom: 10px;
+    color: var(--text2);
+  }
+  .dropzone p { color: var(--text2); font-size: .92rem; }
+  .dropzone p strong { color: var(--accent); }
+  .dropzone input { display: none; }
+
+  .preview-wrap {
+    display: none;
+    position: relative;
+  }
+  .preview-wrap img {
+    width: 100%;
+    border-radius: 12px;
+    display: block;
+  }
+  .remove-btn {
+    position: absolute;
+    top: 8px; right: 8px;
+    width: 28px; height: 28px;
+    border-radius: 50%;
+    background: rgba(0,0,0,.55);
+    color: #fff;
+    border: none;
+    font-size: 1.1rem;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    backdrop-filter: blur(4px);
+    transition: background .2s;
+  }
+  .remove-btn:hover { background: rgba(0,0,0,.75); }
+
+  /* ── Prompt ─────────────────────────────────── */
+  .prompt-area {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  textarea {
+    width: 100%;
+    min-height: 100px;
+    resize: vertical;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px 16px;
+    font-family: var(--font);
+    font-size: .95rem;
+    line-height: 1.55;
+    color: var(--text);
+    background: #fafafa;
+    transition: border-color .2s, box-shadow .2s;
+    outline: none;
+  }
+  textarea:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(0,113,227,.12);
+  }
+  textarea::placeholder { color: #b0b0b5; }
+
+  /* ── Presets ────────────────────────────────── */
+  .presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .preset-chip {
+    padding: 6px 13px;
+    border-radius: 20px;
+    border: 1px solid var(--border);
+    background: #fff;
+    font-size: .8rem;
+    color: var(--text2);
+    cursor: pointer;
+    transition: all .2s;
+    font-family: var(--font);
+  }
+  .preset-chip:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: #f0f6ff;
+  }
+
+  /* ── Button ─────────────────────────────────── */
+  .send-btn {
+    align-self: flex-end;
+    padding: 11px 28px;
+    border: none;
+    border-radius: 980px;
+    background: var(--accent);
+    color: #fff;
+    font-size: .92rem;
+    font-weight: 600;
+    font-family: var(--font);
+    cursor: pointer;
+    transition: all .2s;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .send-btn:hover { background: var(--accent-hover); transform: scale(1.03); }
+  .send-btn:active { transform: scale(.98); }
+  .send-btn:disabled {
+    background: #c7c7cc;
+    cursor: not-allowed;
+    transform: none;
+  }
+  .send-btn .spinner {
+    width: 16px; height: 16px;
+    border: 2px solid rgba(255,255,255,.3);
+    border-top-color: #fff;
+    border-radius: 50%;
+    animation: spin .6s linear infinite;
+    display: none;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ── Response ───────────────────────────────── */
+  .response-card { grid-column: 1 / -1; }
+  .response-body {
+    min-height: 80px;
+    font-size: .95rem;
+    line-height: 1.7;
+    color: var(--text);
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .response-body .placeholder {
+    color: #c7c7cc;
+    font-style: italic;
+  }
+  .cursor-blink::after {
+    content: "▎";
+    animation: blink 1s step-end infinite;
+    color: var(--accent);
+  }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  /* ── Footer ─────────────────────────────────── */
+  footer {
+    text-align: center;
+    padding: 24px;
+    color: #b0b0b5;
+    font-size: .78rem;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1><span>LLaVA</span> · Instruction Following</h1>
+  <p>Upload an image and give a natural-language instruction. Watch the multimodal model reason about visual content in real time.</p>
+  <div class="status-pill" id="statusPill">
+    <span class="status-dot"></span>
+    <span id="statusText">Checking Ollama…</span>
+  </div>
+</header>
+
+<div class="container">
+
+  <!-- Left: Image Upload -->
+  <div class="card">
+    <div class="card-title">Image</div>
+    <div class="card-body">
+      <div class="dropzone" id="dropzone">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" d="m2.25 15.75 5.159-5.159a2.25 2.25 0 0 1 3.182 0l5.159 5.159m-1.5-1.5 1.409-1.409a2.25 2.25 0 0 1 3.182 0l2.909 2.909M3.75 21h16.5A2.25 2.25 0 0 0 22.5 18.75V5.25A2.25 2.25 0 0 0 20.25 3H3.75A2.25 2.25 0 0 0 1.5 5.25v13.5A2.25 2.25 0 0 0 3.75 21Z"/>
+        </svg>
+        <p>Drop image here or <strong>browse</strong></p>
+        <input type="file" id="fileInput" accept="image/*">
+      </div>
+      <div class="preview-wrap" id="previewWrap">
+        <img id="previewImg" src="" alt="preview">
+        <button class="remove-btn" id="removeBtn">×</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Right: Prompt -->
+  <div class="card">
+    <div class="card-title">Instruction</div>
+    <div class="card-body prompt-area">
+      <div class="presets">
+        <button class="preset-chip" data-p="Describe this image in detail.">Describe</button>
+        <button class="preset-chip" data-p="What objects can you see in this image?">Objects</button>
+        <button class="preset-chip" data-p="What is unusual or interesting about this image?">Interesting</button>
+        <button class="preset-chip" data-p="Read and transcribe any text visible in this image.">Read text</button>
+        <button class="preset-chip" data-p="Estimate the depth of each object in the scene.">Depth</button>
+        <button class="preset-chip" data-p="Explain this image as if you were talking to a 5 year old.">ELI5</button>
+      </div>
+      <textarea id="promptInput" placeholder="e.g. Describe the spatial layout of objects in this scene…"></textarea>
+      <button class="send-btn" id="sendBtn">
+        <span class="spinner" id="spinner"></span>
+        Send
+      </button>
+    </div>
+  </div>
+
+  <!-- Full-width: Response -->
+  <div class="card response-card">
+    <div class="card-title">Response</div>
+    <div class="card-body">
+      <div class="response-body" id="responseBody">
+        <span class="placeholder">Model response will appear here…</span>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<footer>LLaVA via Ollama · Multimodal Instruction-Following Demo</footer>
+
+<script>
+const $ = s => document.querySelector(s);
+const dropzone   = $("#dropzone");
+const fileInput   = $("#fileInput");
+const previewWrap = $("#previewWrap");
+const previewImg  = $("#previewImg");
+const removeBtn   = $("#removeBtn");
+const promptInput = $("#promptInput");
+const sendBtn     = $("#sendBtn");
+const spinner     = $("#spinner");
+const responseBody= $("#responseBody");
+const statusPill  = $("#statusPill");
+const statusText  = $("#statusText");
+
+let imageBase64 = null;
+
+// ── Status Check ───────────────────────────────
+async function checkOllama() {
+  try {
+    const r = await fetch("/api/models");
+    const d = await r.json();
+    if (d.ok) {
+      const hasLlava = d.models.some(m => m.toLowerCase().includes("llava"));
+      statusPill.className = "status-pill connected";
+      statusText.textContent = hasLlava
+        ? "Ollama connected · llava ready"
+        : "Ollama connected · llava not found — run: ollama pull llava";
+    } else { throw 0; }
+  } catch {
+    statusPill.className = "status-pill";
+    statusText.textContent = "Ollama not reachable — run: ollama serve";
+  }
+}
+checkOllama();
+
+// ── Image Handling ─────────────────────────────
+function readFile(file) {
+  if (!file || !file.type.startsWith("image/")) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    const dataUrl = e.target.result;
+    previewImg.src = dataUrl;
+    previewWrap.style.display = "block";
+    dropzone.style.display = "none";
+    imageBase64 = dataUrl.split(",")[1];
+  };
+  reader.readAsDataURL(file);
+}
+
+dropzone.addEventListener("click", () => fileInput.click());
+fileInput.addEventListener("change", e => readFile(e.target.files[0]));
+
+dropzone.addEventListener("dragover", e => { e.preventDefault(); dropzone.classList.add("dragover"); });
+dropzone.addEventListener("dragleave", () => dropzone.classList.remove("dragover"));
+dropzone.addEventListener("drop", e => {
+  e.preventDefault();
+  dropzone.classList.remove("dragover");
+  readFile(e.dataTransfer.files[0]);
+});
+
+removeBtn.addEventListener("click", () => {
+  imageBase64 = null;
+  previewImg.src = "";
+  previewWrap.style.display = "none";
+  dropzone.style.display = "";
+  fileInput.value = "";
+});
+
+// ── Presets ─────────────────────────────────────
+document.querySelectorAll(".preset-chip").forEach(chip =>
+  chip.addEventListener("click", () => { promptInput.value = chip.dataset.p; promptInput.focus(); })
+);
+
+// ── Send / Stream ──────────────────────────────
+sendBtn.addEventListener("click", generate);
+promptInput.addEventListener("keydown", e => {
+  if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) generate();
+});
+
+async function generate() {
+  const prompt = promptInput.value.trim();
+  if (!prompt) { promptInput.focus(); return; }
+
+  sendBtn.disabled = true;
+  spinner.style.display = "inline-block";
+  responseBody.innerHTML = "";
+  responseBody.classList.add("cursor-blink");
+
+  try {
+    const resp = await fetch("/api/generate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ prompt, image: imageBase64 }),
+    });
+
+    const reader = resp.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+
+      const lines = buffer.split("\n");
+      buffer = lines.pop();
+
+      for (const line of lines) {
+        if (!line.startsWith("data: ")) continue;
+        const data = JSON.parse(line.slice(6));
+        responseBody.textContent += data.token;
+        if (data.done) break;
+      }
+      responseBody.scrollTop = responseBody.scrollHeight;
+    }
+  } catch (err) {
+    responseBody.textContent = "⚠ Network error — is the server running?";
+  }
+
+  responseBody.classList.remove("cursor-blink");
+  sendBtn.disabled = false;
+  spinner.style.display = "none";
+}
+</script>
+</body>
+</html>
