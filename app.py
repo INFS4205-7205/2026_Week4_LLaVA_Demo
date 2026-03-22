@@ -14,7 +14,7 @@ from flask import Flask, render_template, request, Response, stream_with_context
 app = Flask(__name__)
 
 OLLAMA_BASE = "http://localhost:11434"
-MODEL = "llava"
+MODEL = "llava-phi3"
 
 
 @app.route("/")
@@ -38,12 +38,15 @@ def generate():
 
     def stream():
         try:
+            url = f"{OLLAMA_BASE}/api/generate"
+            print(f"[DEBUG] Calling {url} with model={MODEL}")
             resp = requests.post(
-                f"{OLLAMA_BASE}/api/generate",
+                url,
                 json=payload,
                 stream=True,
                 timeout=120,
             )
+            print(f"[DEBUG] Response status: {resp.status_code}")
             resp.raise_for_status()
             for line in resp.iter_lines():
                 if line:
